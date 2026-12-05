@@ -53,6 +53,11 @@ public class KaraFunTimedLyricsProvider : ITimedLyricsProvider
     private static async Task<string?> ReadKitTimingAsync(string filePath, CancellationToken cancellationToken)
     {
         var streams = KitContainer.Read(await File.ReadAllBytesAsync(filePath, cancellationToken)).Demux();
+
+        // A CD+G rip's words are drawn in its graphics; its timing stream is only a file list.
+        // Answering with none keeps the screen on the song's own picture.
+        if (KitGraphics.IsCdg(streams)) return null;
+
         var timing = streams.FirstOrDefault(stream => stream.Kind == "xml");
 
         return timing is null ? null : System.Text.Encoding.UTF8.GetString(timing.Data);

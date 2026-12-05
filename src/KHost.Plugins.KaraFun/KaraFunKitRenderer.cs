@@ -25,9 +25,19 @@ public class KaraFunKitRenderer : IMediaRenderer
     /// the plugin's context as a given argument, and ActivatorUtilities refuses a constructor
     /// that has nowhere to put one.</param>
     public KaraFunKitRenderer(IPluginContext plugin, IServiceProvider services)
+        : this(plugin, services, unpackRoot: null)
+    {
+    }
+
+    /// <param name="unpackRoot">Where CD+G songs are unpacked to play; a folder of the system's
+    /// temp folder when null. A test passes its own.</param>
+    internal KaraFunKitRenderer(IPluginContext plugin, IServiceProvider services, string? unpackRoot)
     {
         _services = services;
+        _unpackRoot = unpackRoot ?? Path.Combine(Path.GetTempPath(), "KHost.Plugins.KaraFun", "cdg");
     }
+
+    private readonly string _unpackRoot;
 
     public bool CanRender(string filePath) => KitFiles.IsAKit(filePath);
 
@@ -43,6 +53,11 @@ public class KaraFunKitRenderer : IMediaRenderer
             ?? throw new InvalidOperationException("The host offers no stream service to write the stems into.");
 
         var kit = KitContainer.Read(await File.ReadAllBytesAsync(request.FilePath, cancellationToken)).Demux();
+
+        // A CD+G rip has no stems: the host's own CD+G player draws, keys and retimes it.
+        if (KitGraphics.Read(kit) is { } cdg)
+            return await RenderGraphicsAsync(streams, request, cdg, cancellationToken);
+
         var oggs = KitStems.Describe(kit);
 
         if (oggs.Count == 0)
@@ -77,6 +92,85 @@ public class KaraFunKitRenderer : IMediaRenderer
             StartOffset = TimeSpan.Zero,
             Session = session,
         };
+    }
+
+    /// <summary>Unpacks the rip where the host's CD+G player can open it (the graphics with the audio
+    /// beside them under the same name) and asks the host to encode it, as it would a CD+G of its own.</summary>
+    /// <remarks>Unpacked outside the library, under <see cref="_unpackRoot"/>, and only for the
+    /// last two songs played: the one on now and the one before, whose encode may still be closing.
+    /// The kit itself stays the only copy kept, as for every other song. A re-render of the same
+    /// song (a key change, a seek) reuses what is already there.</remarks>
+    private async Task<MediaRendition> RenderGraphicsAsync(
+        IMediaStreamService streams, MediaRenderRequest request, KitGraphics.CdgSong cdg, CancellationToken cancellationToken)
+    {
+        var graphics = await UnpackAsync(request.FilePath, cdg, cancellationToken);
+
+        var session = await streams.OpenAsync(
+            graphics, request.StartOffset, request.Pitch, request.Tempo, mix: null, cancellationToken);
+
+        return new MediaRendition
+        {
+            Url = session.PlaylistUrl,
+            StartOffset = session.StartOffset,
+            Pitch = session.Pitch,
+            Tempo = session.Tempo,
+
+            // Cut at the playhead, as the host's own encode is: a seek past it is a new encode.
+            SeekableInPlace = false,
+            Session = session,
+        };
+    }
+
+    private static readonly SemaphoreSlim UnpackGate = new(1, 1);
+
+    private async Task<string> UnpackAsync(string kitPath, KitGraphics.CdgSong cdg, CancellationToken cancellationToken)
+    {
+        var info = new FileInfo(kitPath);
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}")))[..16];
+
+        var folder = Path.Combine(_unpackRoot, key);
+        var graphics = Path.Combine(folder, "song.cdg");
+
+        await UnpackGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!File.Exists(graphics))
+            {
+                Directory.CreateDirectory(folder);
+                await File.WriteAllBytesAsync(Path.ChangeExtension(graphics, cdg.AudioExtension), cdg.Audio, cancellationToken);
+
+                // The graphics last: their presence is what says the folder is whole.
+                await File.WriteAllBytesAsync(graphics + ".part", cdg.Graphics, cancellationToken);
+                File.Move(graphics + ".part", graphics, overwrite: true);
+            }
+
+            // Touched so the newest two stay, whichever order they were first unpacked in.
+            Directory.SetLastWriteTimeUtc(folder, DateTime.UtcNow);
+            Prune(keep: folder);
+        }
+        finally
+        {
+            UnpackGate.Release();
+        }
+
+        return graphics;
+    }
+
+    /// <summary>Deletes every unpacked song but <paramref name="keep"/> and the one used before it.</summary>
+    private void Prune(string keep)
+    {
+        var others = new DirectoryInfo(_unpackRoot).EnumerateDirectories()
+            .Where(d => !string.Equals(d.FullName, Path.GetFullPath(keep), StringComparison.Ordinal))
+            .OrderByDescending(d => d.LastWriteTimeUtc)
+            .Skip(1);
+
+        foreach (var old in others)
+        {
+            try { old.Delete(recursive: true); }
+            catch (IOException) { /* still open: taken next time */ }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>The music is the reference the voices are set against and rides at full; a
