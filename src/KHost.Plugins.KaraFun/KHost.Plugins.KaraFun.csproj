@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <!-- A build machine's absolute paths otherwise land in the dll's debug directory. -->
     <PathMap>$(MSBuildProjectDirectory)=/_/</PathMap>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <!-- A class library leaves its NuGet dependencies in the package cache and lists them in
          .deps.json. A plugin is loaded from a folder the host copies around, so its dependencies
          have to be in the output beside the entry assembly for AssemblyDependencyResolver to
