@@ -1496,6 +1496,10 @@ public class KaraFunMediaProvider : IMediaProvider, IPluginButtonHandler, IMedia
             var kit = KitContainer.Read(download.Data).Demux();
             var timing = kit.FirstOrDefault(stream => stream.Kind == "xml");
 
+            // A CD+G rip (a community upload from a disc) must carry graphics that unpack and its
+            // audio; this throws for one that does not, and the catch below fails the import.
+            KitGraphics.Read(kit);
+
             if (timing is null)
             {
                 await _media.FailImportAsync(ticket.MediaId, "the download carried no timing/lyric stream");

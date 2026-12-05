@@ -9,6 +9,10 @@ public static class KitContainer
 {
     public static readonly byte[] Magic = { 0x01, 0xCE, 0xD7 };
 
+    /// <summary>A community CD+G rip's kit (<see cref="KitGraphics"/>): the same multiplex under its
+    /// own magic.</summary>
+    public static readonly byte[] CdgMagic = { 0x01, 0xD3, 0xE4 };
+
     public sealed record Chunk(byte Id, ReadOnlyMemory<byte> Data);
 
     /// <summary>A demultiplexed member: one stream id and its concatenated bytes + detected kind.</summary>
@@ -32,7 +36,7 @@ public static class KitContainer
 
     public static Kit Read(ReadOnlySpan<byte> file)
     {
-        if (file.Length < 5 || !file[..3].SequenceEqual(Magic))
+        if (file.Length < 5 || !(file[..3].SequenceEqual(Magic) || file[..3].SequenceEqual(CdgMagic)))
             throw new InvalidDataException("not a .kit (bad magic)");
 
         int count = file[3];

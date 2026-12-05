@@ -10,6 +10,9 @@ namespace KHost.Plugins.KaraFun.Kit;
 internal static class KitStems
 {
     internal const string InstrumentalName = "Instrumental";
+
+    /// <summary>The one track of a CD+G rip: the music with whatever vocals the disc has.</summary>
+    internal const string MusicName = "Music";
     internal const string BackingName = "Backing Vocal";
     internal const string LeadName = "Lead Vocal";
 
@@ -42,7 +45,7 @@ internal static class KitStems
         ];
     }
 
-    /// <summary>Reads a role and a name out of a <c>files/@label</c>: <c>ins</c> is the music,
+    /// <summary>Reads a role and a name out of a <c>files/@label</c>: <c>ins</c> (or <c>nbv</c>) is the music,
     /// <c>bv</c> the backing vocal, and <c>ld</c> or <c>ld_&lt;singer&gt;</c> a lead.</summary>
     /// <remarks>A label outside those plays at full with no fader: KaraFun offers sliders for
     /// vocal stems only, so a stem it names nothing it controls is not one a host should ride.
@@ -51,7 +54,9 @@ internal static class KitStems
     {
         var stem = Path.GetFileNameWithoutExtension(label.Trim());
 
-        if (stem.Equals("ins", StringComparison.OrdinalIgnoreCase)) return (AudioTrackRole.Music, InstrumentalName);
+        // "nbv" (no backing vocals) is the music of a song made in KaraFun Studio or uploaded as MP3.
+        if (stem.Equals("ins", StringComparison.OrdinalIgnoreCase) || stem.Equals("nbv", StringComparison.OrdinalIgnoreCase))
+            return (AudioTrackRole.Music, InstrumentalName);
         if (stem.Equals("bv", StringComparison.OrdinalIgnoreCase)) return (AudioTrackRole.Backing, BackingName);
 
         if (stem.Equals("ld", StringComparison.OrdinalIgnoreCase)

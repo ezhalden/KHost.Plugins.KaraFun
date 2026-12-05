@@ -3232,6 +3232,39 @@ public class KaraFunMediaProviderTests : IDisposable
         await _library.Received(1).CompleteImportAsync(ticket.MediaId);
     }
 
+    /// <summary>A CD+G community song (a disc rip, every brand) comes in a kit of its own; it is
+    /// kept as KaraFun served it, the same as any other.</summary>
+    [Fact]
+    public async Task Refetch_OfACdgCommunitySong_KeepsTheKitAndCompletes()
+    {
+        var kit = CommunityKits.Cdg();
+        var destination = Path.Combine(_mediaDirectory, "karafun", "community-4404.kit");
+        var (provider, _) = await SignedInAsync(new() { ["community/request"] = SongRequestFor(kit) }, cdn: Cdn(kit));
+        var ticket = new ImportTicket { MediaId = Guid.NewGuid() };
+
+        await provider.RefetchAsync(KaraFunRow(destination, "community:4404"), ticket);
+
+        Assert.Equal(kit, await File.ReadAllBytesAsync(destination));
+        await _library.Received(1).CompleteImportAsync(ticket.MediaId);
+        await _library.DidNotReceive().FailImportAsync(Arg.Any<Guid>(), Arg.Any<string?>());
+    }
+
+    [Fact]
+    public async Task Refetch_OfACdgCommunitySongWhoseGraphicsDoNotUnpack_FailsWithAReason()
+    {
+        var kit = CommunityKits.Cdg();
+        kit[^5] ^= 0xFF; kit[^6] ^= 0xFF; kit[^7] ^= 0xFF;
+        var destination = Path.Combine(_mediaDirectory, "karafun", "community-4404.kit");
+        var (provider, _) = await SignedInAsync(new() { ["community/request"] = SongRequestFor(kit) }, cdn: Cdn(kit));
+        var ticket = new ImportTicket { MediaId = Guid.NewGuid() };
+
+        await provider.RefetchAsync(KaraFunRow(destination, "community:4404"), ticket);
+
+        await _library.Received(1).FailImportAsync(ticket.MediaId, Arg.Is<string?>(reason => !string.IsNullOrWhiteSpace(reason)));
+        await _library.DidNotReceive().CompleteImportAsync(Arg.Any<Guid>());
+        Assert.False(File.Exists(destination));
+    }
+
     [Fact]
     public async Task Refetch_WhenTheChecksumDoesNotMatch_FailsWithAReasonAndWritesNothing()
     {

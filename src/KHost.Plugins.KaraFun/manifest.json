@@ -1,7 +1,7 @@
 {
   "id": "e9a7a203-2aae-4f30-b320-e39942a286ed",
   "name": "KaraFun Integration",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Ezra Halden",
   "description": "Sign in to KaraFun: search and queue its catalog, and open guest sign-up on the screen.",
   "icon": "search",

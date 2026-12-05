@@ -61,6 +61,20 @@ public class KaraFunKitProbe : IMediaProbe
     {
         var streams = KitContainer.Read(await File.ReadAllBytesAsync(filePath, cancellationToken)).Demux();
 
+        // A CD+G rip: one track of everything, as long as the longer of its graphics and audio.
+        if (KitGraphics.Read(streams) is { } cdg)
+        {
+            return new MediaProbeResult
+            {
+                Duration = KitGraphics.Length(cdg),
+                AudioTracks = [new AudioTrack(0, AudioTrackRole.Music, KitStems.MusicName)],
+                Tags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    [IMediaPlaybackGate.MetadataTag] = KitFiles.ProviderId,
+                },
+            };
+        }
+
         var tracks = KitStems.Describe(streams)
             .Select((stem, index) => new AudioTrack(index, stem.Role, stem.Name) { Voice = stem.Voice })
             .ToList();
