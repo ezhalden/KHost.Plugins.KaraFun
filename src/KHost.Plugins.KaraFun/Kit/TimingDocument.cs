@@ -26,7 +26,7 @@ public sealed class TimingDocument
     private readonly Dictionary<byte, string> _fileLabels = [];
 
     public sealed record Color(byte R, byte G, byte B);
-    public sealed record Box(double X, int Width, double Y, int Height);
+    public sealed record Box(double X, double Width, double Y, double Height);
     public sealed record Syllable(double StartSec, double EndSec, string Text);
     public sealed record Word(int Id, IReadOnlyList<Syllable> Syllables);
     public sealed record Line(int Id, Box? Position, IReadOnlyList<Word> Words, ProgressiveBar? Bar = null);
@@ -158,8 +158,8 @@ public sealed class TimingDocument
     }
 
     private static Box ReadBox(XElement el)
-        => new(F((string?)el.Attribute("x")), I((string?)el.Attribute("width")),
-               F((string?)el.Attribute("y")), I((string?)el.Attribute("height")));
+        => new(F((string?)el.Attribute("x")), F((string?)el.Attribute("width")),
+               F((string?)el.Attribute("y")), F((string?)el.Attribute("height")));
 
     private static IEnumerable<Track> ReadTracks(XElement tracks)
     {

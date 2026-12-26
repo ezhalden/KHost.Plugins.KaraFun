@@ -60,6 +60,30 @@ public class TimingDocumentTests
         Assert.Equal(1.0, syllable.EndSec);
     }
 
+    /// <summary>A community song made in KaraFun Studio sizes its lines to the fraction of a pixel;
+    /// read as whole numbers, the first such line threw and the song lost all its words.</summary>
+    [Fact]
+    public void Parse_FractionalLineSize_ReadsItAsIs()
+    {
+        const string xml = """
+            <?xml version="1.0"?>
+            <root><karaoke version="1.0" producer="Recisio">
+              <page id="1" activecolor="#09D760FF" inactivecolor="#FFFFFFFF">
+                <line id="1">
+                  <position x="193.7578125" width="252.484375" y="185" height="50.5" />
+                  <word id="1">
+                    <syllabe><start>00:00:16,918</start><end>00:00:17,318</end><text>Say</text></syllabe>
+                  </word>
+                </line>
+              </page>
+            </karaoke></root>
+            """;
+
+        var line = TimingDocument.Parse(xml).Pages.Single().Lines.Single();
+
+        Assert.Equal(new TimingDocument.Box(193.7578125, 252.484375, 185, 50.5), line.Position);
+    }
+
     [Fact]
     public void Parse_RightToLeftPage_ReadsTheFlag()
     {
